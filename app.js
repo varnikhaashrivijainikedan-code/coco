@@ -1,0 +1,17 @@
+'use strict';
+const KEY='cocoa-crush-poll-v1', options=['A','B','C'], labels={A:'Taste appeal',B:'Value appeal',C:'Friendship appeal'};
+let counts={A:0,B:0,C:0}, recorded=false;
+try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&options.every(k=>Number.isSafeInteger(stored[k])&&stored[k]>=0)){counts={A:stored.A,B:stored.B,C:stored.C}}} catch(e){}
+const form=document.querySelector('#vote-form'), submit=document.querySelector('#submit-vote'), next=document.querySelector('#next-student'), status=document.querySelector('#vote-status'), radios=[...form.querySelectorAll('input[type=radio]')], picks=[...document.querySelectorAll('.choose')];
+function selection(){return radios.find(r=>r.checked)?.value;}
+function syncControls(){const selected=selection();submit.disabled=recorded||!selected;radios.forEach(r=>r.disabled=recorded);picks.forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.choice===selected));b.disabled=recorded;});}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(counts));return true;}catch(e){return false;}}
+function render(){const total=options.reduce((n,k)=>n+counts[k],0);document.querySelector('#total-count').textContent=total;for(const k of options){const pct=total?counts[k]/total*100:0;document.querySelector('#count-'+k).textContent=counts[k]+' '+(counts[k]===1?'vote':'votes')+' · '+Math.round(pct)+'%';document.querySelector('#bar-'+k).style.width=pct+'%';}const leader=document.querySelector('#leader'),desc=document.querySelector('#leader-description');if(!total){leader.textContent='No votes yet';desc.textContent='Cast the first vote to begin the preference study.';return;}const max=Math.max(...options.map(k=>counts[k])),winners=options.filter(k=>counts[k]===max);leader.textContent=winners.length===1?labels[winners[0]]:'It’s a tie';desc.textContent=winners.length===1?labels[winners[0]]+' has '+max+' of '+total+' recorded '+(total===1?'vote':'votes')+'.':winners.map(k=>labels[k]).join(' and ')+' share the lead with '+max+' votes each.';}
+function fresh(){recorded=false;form.reset();status.textContent='';next.hidden=true;submit.textContent='Submit vote';syncControls();}
+picks.forEach(button=>{button.addEventListener('click',()=>{if(recorded)return;radios.find(r=>r.value===button.dataset.choice).checked=true;syncControls();document.querySelector('#vote').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});
+radios.forEach(r=>r.addEventListener('change',syncControls));
+form.addEventListener('submit',event=>{event.preventDefault();const selected=selection();if(recorded||!options.includes(selected))return;counts[selected]++;const persisted=persist();recorded=true;submit.textContent='Vote recorded';status.textContent=persisted?'Thank you! Your vote has been added to the results.':'Vote added for this session. Browser storage is unavailable.';next.hidden=false;syncControls();render();});
+next.addEventListener('click',()=>{fresh();radios[0].focus();});
+document.querySelector('#reset-votes').addEventListener('click',()=>{if(!confirm('Clear all votes saved in this browser?'))return;counts={A:0,B:0,C:0};persist();fresh();render();});
+window.addEventListener('storage',event=>{if(event.key!==KEY)return;try{const data=JSON.parse(event.newValue);if(data&&options.every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)){counts={A:data.A,B:data.B,C:data.C};render();}}catch(e){}});
+syncControls();render();
